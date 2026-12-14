@@ -490,8 +490,16 @@ export interface Transaction {
   transaction_date: string;
   created_at: string | null;
   splitwise_split: boolean;
+  source?: TransactionSource;
   user_id?: number;
 }
+
+export type TransactionSource =
+  | "csv"
+  | "simplefin"
+  | "manual"
+  | "transfer"
+  | "system";
 
 export interface TransactionFilters {
   start_date?: string;
@@ -1046,5 +1054,176 @@ export const declineInvitation = async (
   const response = await api.post(
     `/api/v1/households/invitations/${invitationId}/decline`,
   );
+  return response.data;
+};
+
+// ---------------------------------------------------------------------------
+// SimpleFIN Bridge integration
+// ---------------------------------------------------------------------------
+
+export interface SimpleFINStatus {
+  connected: boolean;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
+export type SimpleFINAccountStatus = "unmapped" | "mapped" | "synced_by_other";
+
+export interface SimpleFINAccount {
+  simplefin_account_id: string;
+  name: string;
+  org_name: string;
+  currency: string;
+  balance: number | null;
+  status: SimpleFINAccountStatus;
+  account_id: number | null;
+  account_name: string | null;
+}
+
+export interface SimpleFINAccountsResponse {
+  accounts: SimpleFINAccount[];
+  errors: string[];
+}
+
+export type SimpleFINTransactionType =
+  | "income"
+  | "expense"
+  | "transfer"
+  | "card_payment"
+  | "refund";
+
+export interface SimpleFINPreviewTransaction {
+  simplefin_id: string;
+  account_id: number;
+  account_name: string;
+  date: string;
+  description: string;
+  amount: number;
+  original_amount: number;
+  type: SimpleFINTransactionType;
+  suggested_category_id: number | null;
+  suggested_category: string | null;
+  is_duplicate: boolean;
+  possible_duplicate: boolean;
+  is_transfer_candidate: boolean;
+  transfer_target_account_id: number | null;
+  transfer_target_account: string | null;
+}
+
+export interface SimpleFINPreviewResponse {
+  start_date: string;
+  end_date: string;
+  total_transactions: number;
+  duplicate_count: number;
+  already_imported: number;
+  transactions: SimpleFINPreviewTransaction[];
+  accounts: SimpleFINPreviewAccount[];
+  errors: string[];
+}
+
+export interface SimpleFINDateRange {
+  days?: number | null;
+  /** YYYY-MM-DD. When either date is set it overrides `days`. */
+  start_date?: string | null;
+  /** YYYY-MM-DD, inclusive. Defaults to today server-side. */
+  end_date?: string | null;
+  /** Preview only: bypass the server's short-lived fetch cache and re-query SimpleFIN. */
+  refresh?: boolean;
+  /** Local account ids to sync; null/omitted = every linked account. */
+  account_ids?: number[] | null;
+  /** Fetch the whole requested window even where an account is already synced. */
+  ignore_synced?: boolean;
+}
+
+export interface LinkedSimpleFINAccount {
+  account_id: number;
+  name: string;
+  simplefin_account_id: string;
+  /** Date range already imported for this account (YYYY-MM-DD), or null if never synced. */
+  synced_from: string | null;
+  synced_to: string | null;
+}
+
+export interface SimpleFINPreviewAccount {
+  account_id: number;
+  name: string;
+  synced_from: string | null;
+  synced_to: string | null;
+  /** The sub-ranges actually requested from SimpleFIN for this account. */
+  fetch_ranges: { start: string; end: string }[];
+  up_to_date: boolean;
+}
+
+export interface SimpleFINConfirmRequest extends SimpleFINDateRange {
+  category_mappings: Record<string, number | null>;
+  type_overrides: Record<string, string>;
+  excluded_ids: string[];
+  skip_duplicates?: boolean;
+}
+
+export interface SimpleFINConfirmResponse {
+  created: number;
+  skipped: number;
+  errors: number;
+  already_imported: number;
+  simplefin_errors: string[];
+  /** False when SimpleFIN reported errors, so the synced range was not advanced. */
+  coverage_updated: boolean;
+}
+
+export const getSimpleFINStatus = async (): Promise<SimpleFINStatus> => {
+  const response = await api.get("/api/v1/simplefin/status");
+  return response.data;
+};
+
+export const connectSimpleFIN = async (setupToken: string): Promise<void> => {
+  await api.post("/api/v1/simplefin/connect", { setup_token: setupToken });
+};
+
+export const disconnectSimpleFIN = async (): Promise<void> => {
+  await api.delete("/api/v1/simplefin/connection");
+};
+
+export const getSimpleFINAccounts =
+  async (): Promise<SimpleFINAccountsResponse> => {
+    const response = await api.get("/api/v1/simplefin/accounts");
+    return response.data;
+  };
+
+export const mapSimpleFINAccount = async (
+  simplefinAccountId: string,
+  accountId: number | null,
+): Promise<void> => {
+  await api.put(
+    `/api/v1/simplefin/accounts/${encodeURIComponent(simplefinAccountId)}/map`,
+    { account_id: accountId },
+  );
+};
+
+export const getLinkedSimpleFINAccounts = async (): Promise<
+  LinkedSimpleFINAccount[]
+> => {
+  const response = await api.get("/api/v1/simplefin/linked-accounts");
+  return response.data.accounts;
+};
+
+export const previewSimpleFINSync = async (
+  range: SimpleFINDateRange = {},
+): Promise<SimpleFINPreviewResponse> => {
+  const response = await api.post("/api/v1/simplefin/sync/preview", {
+    days: range.days ?? null,
+    start_date: range.start_date || null,
+    end_date: range.end_date || null,
+    refresh: range.refresh ?? false,
+    account_ids: range.account_ids ?? null,
+    ignore_synced: range.ignore_synced ?? false,
+  });
+  return response.data;
+};
+
+export const confirmSimpleFINSync = async (
+  request: SimpleFINConfirmRequest,
+): Promise<SimpleFINConfirmResponse> => {
+  const response = await api.post("/api/v1/simplefin/sync/confirm", request);
   return response.data;
 };

@@ -4,6 +4,7 @@ import { getDashboardSummary, getAccounts, type DashboardSummary, type Account }
 import { formatCurrency, formatDate } from '../lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { Button } from '../components/ui/button'
+import SimpleFINSyncButton from '../components/SimpleFINSyncButton'
 import CreateAccountModal from '../components/CreateAccountModal'
 import HouseholdScopePicker from '../components/HouseholdScopePicker'
 import {
@@ -84,6 +85,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex items-center gap-3">
           <HouseholdScopePicker value={householdId} onChange={setHouseholdId} />
+          <SimpleFINSyncButton onSynced={fetchData} />
           <Button
             variant="outline"
             size="sm"

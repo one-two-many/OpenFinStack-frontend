@@ -14,6 +14,7 @@ import {
   type TransactionFilters,
 } from '../services/api'
 import SplitwiseSplitModal from '../components/SplitwiseSplitModal'
+import SimpleFINSyncButton from '../components/SimpleFINSyncButton'
 import { useToast, ToastContainer } from '../components/Toast'
 import { useAuth } from '../lib/auth'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
@@ -264,9 +265,12 @@ export default function TransactionsPage() {
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="animate-fade-up">
-        <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium mb-1">Finance</p>
-        <h1 className="font-display text-2xl font-bold text-foreground">Transactions</h1>
+      <div className="flex items-start justify-between flex-wrap gap-4 animate-fade-up">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium mb-1">Finance</p>
+          <h1 className="font-display text-2xl font-bold text-foreground">Transactions</h1>
+        </div>
+        <SimpleFINSyncButton onSynced={loadTransactions} />
       </div>
 
       {/* Summary stats */}
@@ -510,6 +514,11 @@ export default function TransactionsPage() {
                       <td className="px-4 py-3.5 max-w-xs">
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-foreground truncate">{txn.description}</span>
+                          {(txn.source === "simplefin" || txn.source === "csv") && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-secondary text-muted-foreground border border-border">
+                              {txn.source === "simplefin" ? "SimpleFIN" : "CSV"}
+                            </span>
+                          )}
                           {txn.splitwise_split && (
                             <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20">
                               ⚡ Splitwise

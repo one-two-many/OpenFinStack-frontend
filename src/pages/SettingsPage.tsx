@@ -21,6 +21,7 @@ import {
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import HouseholdManageModal from "../components/HouseholdManageModal";
+import SimpleFINSettingsCard from "../components/SimpleFINSettingsCard";
 import { useToast, ToastContainer } from "../components/Toast";
 import {
   CheckCircle2,
@@ -313,6 +314,11 @@ export default function SettingsPage() {
           )}
         </CardContent>
       </Card>
+
+      <SimpleFINSettingsCard
+        onSuccess={(msg) => showToast(msg, "success")}
+        onError={(msg) => showToast(msg, "error")}
+      />
 
       {/* Pending invitations card */}
       {invitations.length > 0 && (

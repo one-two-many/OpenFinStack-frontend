@@ -6,6 +6,7 @@ import {
   deleteTransaction,
   updateTransactionCategory,
   updateTransactionType,
+  updateTransactionNotes,
   getSplitwiseCredentials,
   mergeTransactions,
   type Transaction,
@@ -14,6 +15,7 @@ import {
   type TransactionFilters,
 } from '../services/api'
 import SplitwiseSplitModal from '../components/SplitwiseSplitModal'
+import SimpleFINSyncButton from '../components/SimpleFINSyncButton'
 import { useToast, ToastContainer } from '../components/Toast'
 import { useAuth } from '../lib/auth'
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
@@ -31,6 +33,7 @@ import {
   Hash,
   Filter,
   GitMerge,
+  StickyNote,
 } from 'lucide-react'
 import MultiSelectFilter from '../components/MultiSelectFilter'
 import MonthMultiSelect from '../components/MonthMultiSelect'
@@ -75,6 +78,11 @@ export default function TransactionsPage() {
   const [savingCategory, setSavingCategory] = useState<number | null>(null)
 
   // Inline type editing
+  // Inline notes editing
+  const [editingNotesId, setEditingNotesId] = useState<number | null>(null)
+  const [notesDraft, setNotesDraft] = useState('')
+  const [savingNotes, setSavingNotes] = useState(false)
+
   const [editingTypeId, setEditingTypeId] = useState<number | null>(null)
   const [savingType, setSavingType] = useState<number | null>(null)
 
@@ -141,6 +149,30 @@ export default function TransactionsPage() {
       showToast('Failed to update category', 'error')
     } finally {
       setSavingCategory(null)
+    }
+  }
+
+  const startEditingNotes = (txn: Transaction) => {
+    setEditingNotesId(txn.id)
+    setNotesDraft(txn.notes ?? '')
+  }
+
+  const handleNotesSave = async (txn: Transaction) => {
+    if (savingNotes) return
+    if (notesDraft.trim() === (txn.notes ?? '').trim()) {
+      setEditingNotesId(null)
+      return
+    }
+    setSavingNotes(true)
+    try {
+      const updated = await updateTransactionNotes(txn.id, notesDraft)
+      setTransactions((prev) => prev.map((t) => (t.id === txn.id ? { ...t, notes: updated.notes } : t)))
+      setEditingNotesId(null)
+      showToast(updated.notes ? 'Note saved' : 'Note removed', 'success')
+    } catch {
+      showToast('Failed to save note', 'error')
+    } finally {
+      setSavingNotes(false)
     }
   }
 
@@ -264,9 +296,12 @@ export default function TransactionsPage() {
   return (
     <div className="p-8 space-y-6 max-w-7xl mx-auto">
       {/* Header */}
-      <div className="animate-fade-up">
-        <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium mb-1">Finance</p>
-        <h1 className="font-display text-2xl font-bold text-foreground">Transactions</h1>
+      <div className="flex items-start justify-between flex-wrap gap-4 animate-fade-up">
+        <div>
+          <p className="text-xs uppercase tracking-widest text-muted-foreground font-medium mb-1">Finance</p>
+          <h1 className="font-display text-2xl font-bold text-foreground">Transactions</h1>
+        </div>
+        <SimpleFINSyncButton onSynced={loadTransactions} />
       </div>
 
       {/* Summary stats */}
@@ -483,6 +518,7 @@ export default function TransactionsPage() {
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Date</th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Description</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Notes</th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Account</th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Category</th>
                     <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-widest text-muted-foreground">Type</th>
@@ -507,15 +543,52 @@ export default function TransactionsPage() {
                       <td className="px-4 py-3.5 text-sm text-muted-foreground font-mono whitespace-nowrap">
                         {formatDate(txn.transaction_date)}
                       </td>
-                      <td className="px-4 py-3.5 max-w-xs">
+                      <td className="px-3 py-3.5 max-w-[15rem]">
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-foreground truncate">{txn.description}</span>
+                          {(txn.source === "simplefin" || txn.source === "csv") && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-secondary text-muted-foreground border border-border">
+                              {txn.source === "simplefin" ? "SimpleFIN" : "CSV"}
+                            </span>
+                          )}
                           {txn.splitwise_split && (
                             <span className="shrink-0 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20">
                               ⚡ Splitwise
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="px-3 py-3.5 w-40 max-w-[10rem]">
+                        {editingNotesId === txn.id ? (
+                          <Input
+                            autoFocus
+                            value={notesDraft}
+                            maxLength={2000}
+                            disabled={savingNotes}
+                            placeholder="Add a note…"
+                            onChange={(e) => setNotesDraft(e.target.value)}
+                            onBlur={() => handleNotesSave(txn)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleNotesSave(txn)
+                              if (e.key === 'Escape') setEditingNotesId(null)
+                            }}
+                            className="h-8 text-xs"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startEditingNotes(txn)}
+                            title={txn.notes ?? 'Add a note'}
+                            className={`group flex w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                              txn.notes
+                                ? 'border-border bg-secondary/40 text-foreground hover:border-primary/40'
+                                : 'border-dashed border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                            }`}
+                          >
+                            <StickyNote className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{txn.notes || 'Add note'}</span>
+                          </button>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
                         <div className="flex items-center gap-2">

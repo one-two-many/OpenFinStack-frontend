@@ -6,6 +6,7 @@ import {
   deleteTransaction,
   updateTransactionCategory,
   updateTransactionType,
+  updateTransactionNotes,
   getSplitwiseCredentials,
   mergeTransactions,
   type Transaction,
@@ -32,6 +33,7 @@ import {
   Hash,
   Filter,
   GitMerge,
+  StickyNote,
 } from 'lucide-react'
 import MultiSelectFilter from '../components/MultiSelectFilter'
 import MonthMultiSelect from '../components/MonthMultiSelect'
@@ -76,6 +78,11 @@ export default function TransactionsPage() {
   const [savingCategory, setSavingCategory] = useState<number | null>(null)
 
   // Inline type editing
+  // Inline notes editing
+  const [editingNotesId, setEditingNotesId] = useState<number | null>(null)
+  const [notesDraft, setNotesDraft] = useState('')
+  const [savingNotes, setSavingNotes] = useState(false)
+
   const [editingTypeId, setEditingTypeId] = useState<number | null>(null)
   const [savingType, setSavingType] = useState<number | null>(null)
 
@@ -142,6 +149,30 @@ export default function TransactionsPage() {
       showToast('Failed to update category', 'error')
     } finally {
       setSavingCategory(null)
+    }
+  }
+
+  const startEditingNotes = (txn: Transaction) => {
+    setEditingNotesId(txn.id)
+    setNotesDraft(txn.notes ?? '')
+  }
+
+  const handleNotesSave = async (txn: Transaction) => {
+    if (savingNotes) return
+    if (notesDraft.trim() === (txn.notes ?? '').trim()) {
+      setEditingNotesId(null)
+      return
+    }
+    setSavingNotes(true)
+    try {
+      const updated = await updateTransactionNotes(txn.id, notesDraft)
+      setTransactions((prev) => prev.map((t) => (t.id === txn.id ? { ...t, notes: updated.notes } : t)))
+      setEditingNotesId(null)
+      showToast(updated.notes ? 'Note saved' : 'Note removed', 'success')
+    } catch {
+      showToast('Failed to save note', 'error')
+    } finally {
+      setSavingNotes(false)
     }
   }
 
@@ -525,6 +556,41 @@ export default function TransactionsPage() {
                             </span>
                           )}
                         </div>
+                        {editingNotesId === txn.id ? (
+                          <Input
+                            autoFocus
+                            value={notesDraft}
+                            maxLength={2000}
+                            disabled={savingNotes}
+                            placeholder="Add a note…"
+                            onChange={(e) => setNotesDraft(e.target.value)}
+                            onBlur={() => handleNotesSave(txn)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') handleNotesSave(txn)
+                              if (e.key === 'Escape') setEditingNotesId(null)
+                            }}
+                            className="mt-1.5 h-7 text-xs"
+                          />
+                        ) : txn.notes ? (
+                          <button
+                            type="button"
+                            onClick={() => startEditingNotes(txn)}
+                            title={txn.notes}
+                            className="mt-1 flex items-center gap-1 max-w-full text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
+                          >
+                            <StickyNote className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{txn.notes}</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startEditingNotes(txn)}
+                            className="mt-1 flex items-center gap-1 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                          >
+                            <StickyNote className="w-3 h-3" />
+                            Add note
+                          </button>
+                        )}
                       </td>
                       <td className="px-4 py-3.5 text-sm text-muted-foreground whitespace-nowrap">
                         <div className="flex items-center gap-2">

@@ -498,7 +498,6 @@ export type TransactionSource =
   | "csv"
   | "simplefin"
   | "manual"
-  | "transfer"
   | "system";
 
 export interface TransactionFilters {
@@ -542,6 +541,16 @@ export const updateTransactionCategory = async (
 }> => {
   const response = await api.patch(`/api/v1/transactions/${transactionId}`, {
     category_id: categoryId,
+  });
+  return response.data;
+};
+
+export const updateTransactionNotes = async (
+  transactionId: number,
+  notes: string,
+): Promise<{ id: number; notes: string | null }> => {
+  const response = await api.patch(`/api/v1/transactions/${transactionId}`, {
+    notes,
   });
   return response.data;
 };

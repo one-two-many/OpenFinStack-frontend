@@ -518,6 +518,7 @@ export default function TransactionsPage() {
                     </th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Date</th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Description</th>
+                    <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Notes</th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Account</th>
                     <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-widest text-muted-foreground">Category</th>
                     <th className="px-4 py-3 text-center text-xs font-medium uppercase tracking-widest text-muted-foreground">Type</th>
@@ -542,7 +543,7 @@ export default function TransactionsPage() {
                       <td className="px-4 py-3.5 text-sm text-muted-foreground font-mono whitespace-nowrap">
                         {formatDate(txn.transaction_date)}
                       </td>
-                      <td className="px-4 py-3.5 max-w-xs">
+                      <td className="px-3 py-3.5 max-w-[15rem]">
                         <div className="flex items-center gap-2">
                           <span className="text-sm text-foreground truncate">{txn.description}</span>
                           {(txn.source === "simplefin" || txn.source === "csv") && (
@@ -556,6 +557,8 @@ export default function TransactionsPage() {
                             </span>
                           )}
                         </div>
+                      </td>
+                      <td className="px-3 py-3.5 w-40 max-w-[10rem]">
                         {editingNotesId === txn.id ? (
                           <Input
                             autoFocus
@@ -569,26 +572,21 @@ export default function TransactionsPage() {
                               if (e.key === 'Enter') handleNotesSave(txn)
                               if (e.key === 'Escape') setEditingNotesId(null)
                             }}
-                            className="mt-1.5 h-7 text-xs"
+                            className="h-8 text-xs"
                           />
-                        ) : txn.notes ? (
-                          <button
-                            type="button"
-                            onClick={() => startEditingNotes(txn)}
-                            title={txn.notes}
-                            className="mt-1 flex items-center gap-1 max-w-full text-left text-xs text-muted-foreground hover:text-foreground transition-colors"
-                          >
-                            <StickyNote className="w-3 h-3 shrink-0" />
-                            <span className="truncate">{txn.notes}</span>
-                          </button>
                         ) : (
                           <button
                             type="button"
                             onClick={() => startEditingNotes(txn)}
-                            className="mt-1 flex items-center gap-1 text-xs text-muted-foreground/50 hover:text-muted-foreground transition-colors"
+                            title={txn.notes ?? 'Add a note'}
+                            className={`group flex w-full items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
+                              txn.notes
+                                ? 'border-border bg-secondary/40 text-foreground hover:border-primary/40'
+                                : 'border-dashed border-border text-muted-foreground hover:border-primary/40 hover:text-foreground'
+                            }`}
                           >
-                            <StickyNote className="w-3 h-3" />
-                            Add note
+                            <StickyNote className="w-3 h-3 shrink-0" />
+                            <span className="truncate">{txn.notes || 'Add note'}</span>
                           </button>
                         )}
                       </td>

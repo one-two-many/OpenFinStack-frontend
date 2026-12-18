@@ -30,6 +30,21 @@ api.interceptors.response.use(
   },
 );
 
+// Password reset
+export const requestPasswordReset = async (email: string): Promise<void> => {
+  await api.post("/api/v1/auth/forgot-password", { email });
+};
+
+export const resetPassword = async (
+  token: string,
+  newPassword: string,
+): Promise<void> => {
+  await api.post("/api/v1/auth/reset-password", {
+    token,
+    new_password: newPassword,
+  });
+};
+
 // Types
 export interface Account {
   id: number;
